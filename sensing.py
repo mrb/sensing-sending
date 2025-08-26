@@ -81,14 +81,27 @@ CHANGE_THRESHOLD = 25  # Minimum change in raw sensor value to trigger a new sig
 # Store the last raw sensor values and MIDI values for each sensor
 last_raw_values = {1: None, 2: None, 3: None, 4: None}
 
-vals = [31, 38, 43, 50, 55, 62, 67, 74, 79, 86, 91, 98, 103, 110, 115, 122,
-            43, 67, 91, 115, 38, 62, 86, 110, 50, 74, 98, 122, 31, 55, 79, 103,
-            67, 43, 91, 67, 115, 43, 38, 86, 62, 110, 86, 34, 58, 82, 106, 26,
-            50, 74, 98, 122, 43, 67, 91, 115, 38, 62, 86, 110, 29, 53, 77, 101,
-            67, 91, 43, 115, 67, 43, 91, 67, 39, 63, 87, 111, 46, 70, 94, 118,
-            31, 55, 79, 103, 38, 62, 86, 110, 43, 67, 91, 115, 50, 74, 98, 122,
-            67, 43, 67, 91, 43, 67, 115, 91, 22, 46, 70, 94, 118, 31, 55, 79,
-            103, 38, 62, 86, 110, 43, 67, 91, 115, 50, 74, 98, 122, 67, 91]
+# MIDI values array - exactly 128 elements (0-127)
+vals = [
+    # 0-15
+    31, 38, 43, 50, 55, 62, 67, 74, 79, 86, 91, 98, 103, 110, 115, 122,
+    # 16-31
+    43, 67, 91, 115, 38, 62, 86, 110, 50, 74, 98, 122, 31, 55, 79, 103,
+    # 32-47
+    67, 43, 91, 67, 115, 43, 38, 86, 62, 110, 86, 34, 58, 82, 106, 26,
+    # 48-63
+    50, 74, 98, 122, 43, 67, 91, 115, 38, 62, 86, 110, 29, 53, 77, 101,
+    # 64-79
+    67, 91, 43, 115, 67, 43, 91, 67, 39, 63, 87, 111, 46, 70, 94, 118,
+    # 80-95
+    31, 55, 79, 103, 38, 62, 86, 110, 43, 67, 91, 115, 50, 74, 98, 122,
+    # 96-111
+    67, 43, 67, 91, 43, 67, 115, 91, 22, 46, 70, 94, 118, 31, 55, 79,
+    # 112-127
+    103, 38, 62, 86, 110, 43, 67, 91, 115, 50, 74, 98, 122, 67, 91, 36
+]
+
+vals.sort()
 
 def read_light_sensor(sensor, sensor_id):
     """Read data from a light sensor and process it
@@ -118,9 +131,17 @@ def read_light_sensor(sensor, sensor_id):
                 val = int(((visible_plus_ir - 1) * (127) / (4000)))
                 val = max(0, min(val, 127))
                 
+                # Get the MIDI note value
+                midi_note = vals[val]
+                
                 # Send MIDI signal
-                midi_queue.put((val, sensor_id))
-                print(f"MIDI VAL {sensor_id}: {val} (raw: {visible_plus_ir}, change: {abs(visible_plus_ir - last_raw_val) if last_raw_val is not None else 'initial'})")
+                midi_queue.put((midi_note, sensor_id))
+                
+                # Get note name for display
+                note_name = midi_to_note_name(midi_note)
+                
+                print(f"MIDI VAL {sensor_id}: {midi_note} ({note_name}) (raw: {visible_plus_ir}, change: {abs(visible_plus_ir - last_raw_val) if last_raw_val is not None else 'initial'})")
+                
             #else:
                 # No significant change
             #    print(f"MIDI VAL {sensor_id}: {val} (no change, below threshold)")
@@ -128,6 +149,29 @@ def read_light_sensor(sensor, sensor_id):
             time.sleep(0.01)
         except ValueError:
             print(f"Light sensor {sensor_id} data invalid, trying again!")
+
+# Function to convert MIDI note number to note name
+def midi_to_note_name(midi_number):
+    """Convert a MIDI note number to a note name (e.g., C4, F#3)
+    
+    Args:
+        midi_number: MIDI note number (0-127)
+        
+    Returns:
+        String representation of the note name with octave
+    """
+    # Note names (C, C#, D, etc.)
+    note_names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+    
+    # Calculate octave and note index
+    octave = (midi_number // 12) - 1  # MIDI note 0 is C-1
+    note_index = midi_number % 12
+    
+    # Get the note name
+    note_name = note_names[note_index]
+    
+    # Return the full note name with octave
+    return f"{note_name}{octave}"
 
 # Function to adjust the threshold dynamically if needed
 def set_threshold(new_threshold):
